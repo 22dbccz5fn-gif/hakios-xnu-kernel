@@ -41,11 +41,17 @@ The A52s has an active Mu-Silicium/EDK2 UEFI port. Its own README reports that i
 
 Risks: native boot may require Odin flashing and bootloader unlock; unlocking may erase user data and can affect Samsung security-dependent features. UEFI currently lacks internal storage and USB device mode, so image transport and durable boot logs are open risks. Native GPU acceleration is complex and can hang the device; use the loader's recoverable path and never enable speculative register programming on the first boot.
 
+## Host build record (2026-12-12)
+
+On macOS with Xcode 27.2 and its iPhoneOS 27.2 SDK, `kernel/build.sh -j8` completed using Apple's Mach-O tools. It produced an arm64 Mach-O development kernel at `../xnu-12377-hakios/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837` (21,134,880 bytes; SHA-256 `b27ad446f1302c90198219da3fd6be5f502800ba2becb0f5c94307bf1e9f5ae8`). The build's board table contained only `qemu-virt` and `redmi-note-10-je`; it did not include `a52sxq`, and the binary is not yet an A52s boot image.
+
+`arch/arm64/boot/build.sh` also completed and produced `arch/arm64/boot/loader.efi`. It reported that `../ios27/DeviceTree.bin` is absent and used a placeholder identity, explicitly warning that Darwin will not start. No iOS root image was built and no phone boot was attempted. These builds establish that the shared XNU source compiles on this host; they do not establish A52s compatibility.
+
 ## Debug command
 
 The single Rust entry point is `a52s-dev`. It delegates to `op10tool` for native USB commands and `oneios-tool` / ADB for hosted Android commands. It does not duplicate their image, log parser, or symbolizer code. The Negroni 0367/0360 patches contain device-specific UFS layout and DWC3 handling; they are references only and must not be applied unchanged. The A52s UEFI status says USB device mode is unavailable, so native UDP 5140 logging is not considered viable until the gadget path is demonstrated. Persistent logging needs an A52s-specific storage plan.
 
-Install the upstream CLIs using the commands in `REFS.md`. Rust/Cargo is not installed on the current host yet, so `a52s-dev` is source-only until the Rust toolchain is available.
+The upstream CLIs and Rust/Cargo are installed on the current host. `a52s-dev` compiles and delegates to those tools; neither its success nor the shared XNU build proves A52s hardware support.
 
 ## Language and reuse rules
 
