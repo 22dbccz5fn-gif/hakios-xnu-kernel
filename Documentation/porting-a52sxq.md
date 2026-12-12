@@ -29,6 +29,14 @@ Nearest ports:
 
 The A52s has an active Mu-Silicium/EDK2 UEFI port. Its own README reports that it reaches the EFI shell, with display working but UFS, SD card, and USB not working; the Mu-Silicium status also reports side buttons working and Windows/Linux boot unavailable. Its README says values may differ between its 4 GB and 8 GB RAM variants; check its current map against the exact 6 GB or 8 GB A52s configuration before building. The documented launch path is to flash a boot image with Heimdall or from FastbootD, rather than `fastboot boot`. Thus a native boot is technically plausible, but it does not meet the no-flash RAM-boot path used by the generic HackiOS guide, and image transport/storage remains unresolved. Samsung Download/Odin/Heimdall handling and exact-model unlockability need further device-specific review before any write; unlocking commonly wipes user data. No unlock or flash is part of this project setup.
 
+### Live ADB discovery (2026-12-12)
+
+With the owner's permission, read-only ADB confirmed model `SM-A528B`, codename `a52sxq`, root access, and 6 GB RAM; Linux reported `MemTotal: 5490628 kB`. The live device tree was converted in `/tmp`, and boot arguments plus serial/MAC-like properties were removed from the working DTS before parsing. The raw DTB was deleted after conversion; neither dump is in this repository.
+
+`tools/boards.py new a52sxq --soc sm7325 --dts /tmp/a52sxq-live-sanitized.dts --panel ss_dsi_panel_S6E3FC3_AMS646YD01_LO_FHD --description 'Samsung Galaxy A52s 5G SM-A528B 6GB'` generated a local board package. `tools/boards.py compare` found 50 values matching the live tree and one expected difference: the Android panel uses WLED backlight control, so this tree's `dcs` inference cannot be used with the current HakiOS DCS driver; the profile keeps software dimming. The active panel is `S6E3FC3_AMS646YD01_LO_FHD`, command mode, 1080 x 2400. The touch node is `stm,stm_ts` at I2C address `0x49` (FTS5CU56A family); existing HakiOS touch drivers do not support it. The generated SoC data includes the live CPU/PSCI, UFS, PMIC, and peripheral addresses. The first-boot feature list is empty.
+
+The generated package lives only in the ignored `arch/arm64/boot/dts/a52sxq/` worktree directory; it is not the phone's DTB and is not committed. Clock offsets for display/GPU and the loader's RAM/IO-window/UEFI fields remain unresolved. `tools/boards.py doctor a52sxq` still reports UEFI artifacts and the framebuffer address as prerequisites before a first boot.
+
 ## Work sequence
 
 1. **Boot-chain feasibility:** inspect `arminask/old-edk2-a52sxq`, the Mu-Silicium status, HackiOS UEFI loader assumptions, and Samsung Download/Odin flow. Resolve how to load a RAM image given missing UEFI internal storage and USB device mode. Record the exact model and region from the owner only if needed; never ask for serial/IMEI.
@@ -44,6 +52,8 @@ Risks: native boot may require Odin flashing and bootloader unlock; unlocking ma
 ## Host build record (2026-12-12)
 
 On macOS with Xcode 27.2 and its iPhoneOS 27.2 SDK, `kernel/build.sh -j8` completed using Apple's Mach-O tools. It produced an arm64 Mach-O development kernel at `../xnu-12377-hakios/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837` (21,134,880 bytes; SHA-256 `b27ad446f1302c90198219da3fd6be5f502800ba2becb0f5c94307bf1e9f5ae8`). The build's board table contained only `qemu-virt` and `redmi-note-10-je`; it did not include `a52sxq`, and the binary is not yet an A52s boot image.
+
+After the live board package was generated, a second `kernel/build.sh -j8` completed with `a52sxq`, `qemu-virt`, and `redmi-note-10-je` in its board table. The arm64 Mach-O kernel is 21,134,928 bytes, SHA-256 `4d227d14c351cbcf6635e33dca701fa11b5c49f9df8bd5ebb879c6e7b04f979e`. This is an A52s-aware XNU build, not a handset boot result. The board package used for it remains local and ignored.
 
 `arch/arm64/boot/build.sh` also completed and produced `arch/arm64/boot/loader.efi`. It reported that `../ios27/DeviceTree.bin` is absent and used a placeholder identity, explicitly warning that Darwin will not start. No iOS root image was built and no phone boot was attempted. These builds establish that the shared XNU source compiles on this host; they do not establish A52s compatibility.
 
