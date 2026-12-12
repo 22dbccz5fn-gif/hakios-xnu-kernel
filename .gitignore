@@ -59,3 +59,10 @@ qemu-kernel.log
 
 # the board lock bench takes for a run (BOARD.lock at the top)
 /*.lock
+.env
+.env.*
+cli.mjs
+TRACKER_QUEUE.md
+
+# Local Rust CLI build artifacts
+tools/a52s-dev/target/
