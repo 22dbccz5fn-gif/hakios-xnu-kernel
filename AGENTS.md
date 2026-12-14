@@ -8,8 +8,12 @@ Use the language and crate-import rules in `Documentation/porting-a52sxq.md`: Ru
 
 ## Build state
 
-Rust/Cargo and the OneiOS/iOSPlus10 CLIs are installed on the current host. A local arm64 XNU development kernel has built successfully; its output and limitations are recorded in `Documentation/porting-a52sxq.md`. That kernel does not yet include an A52s board package. The loader can compile, but without an iPhone DeviceTree it deliberately embeds a placeholder identity and cannot start Darwin.
+Rust/Cargo and the OneiOS/iOSPlus10 CLIs are installed on the current host. An arm64 XNU development kernel with the local A52s board table has built; the package and kernel output remain ignored local artifacts, and the result is not handset-tested. The generic loader compiles with an iPhone identity and local iOS root/system images have been assembled, but there is no A52s UEFI board profile or boot result. See `Documentation/porting-a52sxq.md` for limits and hashes.
 
 ## Port evidence
 
 Keep unverified board values and hardware areas unknown. Do not add a bootable product profile with guessed addresses. Do not unlock, flash, or wipe a phone without the owner's explicit approval. Do not commit firmware, device trees, IPSWs, kernelcaches, screenshots, or videos.
+
+## Boot-chain safety
+
+The phone has a Windows partition. Any UEFI flow for this port must launch only the explicitly staged A52s iOS payload and must never auto-select, chainload, or fall back to a Windows boot entry or Windows partition. Do not use generic UEFI boot-order discovery for this port. Keep Windows out of the boot path; only read/write a separately identified Darwin image location after its bounds are verified. No phone boot, flash, wipe, or partition access is authorized by this rule.

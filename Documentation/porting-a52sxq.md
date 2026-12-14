@@ -37,6 +37,10 @@ With the owner's permission, read-only ADB confirmed model `SM-A528B`, codename 
 
 The generated package lives only in the ignored `arch/arm64/boot/dts/a52sxq/` worktree directory; it is not the phone's DTB and is not committed. Clock offsets for display/GPU and the loader's RAM/IO-window/UEFI fields remain unresolved. `tools/boards.py doctor a52sxq` still reports UEFI artifacts and the framebuffer address as prerequisites before a first boot.
 
+### Boot-chain exclusion
+
+The phone contains a Windows partition. The iOS boot flow must start this port's loader and XNU payload directly; it must never enumerate UEFI boot entries to select or chainload Windows, nor use Windows as a fallback. Keep the Windows partition outside any Darwin image placement or write path. The current loader source has no EFI `LoadImage`/`StartImage` chainloader; its UFS service exposes storage to Darwin and its DSU writer is bounded to the named Android `system_gsi` extents. A52s-specific UEFI and framebuffer support are not configured, so no image is ready to boot. No phone partitions have been accessed for this work.
+
 ## Work sequence
 
 1. **Boot-chain feasibility:** inspect `arminask/old-edk2-a52sxq`, the Mu-Silicium status, HackiOS UEFI loader assumptions, and Samsung Download/Odin flow. Resolve how to load a RAM image given missing UEFI internal storage and USB device mode. Record the exact model and region from the owner only if needed; never ask for serial/IMEI.
@@ -55,7 +59,9 @@ On macOS with Xcode 27.2 and its iPhoneOS 27.2 SDK, `kernel/build.sh -j8` comple
 
 After the live board package was generated, a second `kernel/build.sh -j8` completed with `a52sxq`, `qemu-virt`, and `redmi-note-10-je` in its board table. The arm64 Mach-O kernel is 21,134,928 bytes, SHA-256 `4d227d14c351cbcf6635e33dca701fa11b5c49f9df8bd5ebb879c6e7b04f979e`. This is an A52s-aware XNU build, not a handset boot result. The board package used for it remains local and ignored.
 
-`arch/arm64/boot/build.sh` also completed and produced `arch/arm64/boot/loader.efi`. It reported that `../ios27/DeviceTree.bin` is absent and used a placeholder identity, explicitly warning that Darwin will not start. No iOS root image was built and no phone boot was attempted. These builds establish that the shared XNU source compiles on this host; they do not establish A52s compatibility.
+`arch/arm64/boot/build.sh` completed earlier with a placeholder identity. On 2026-12-14, the iPhone 11 iOS 27.2 (`24B119`) `DeviceTree.bin` was available and the loader was rebuilt successfully (PE32+ AArch64 EFI application, 88,064 bytes, SHA-256 `7b12e7d6ea23c659c8e5f7ecf03a9595a33c4a263c0778bc4f84ea83a3581c7f`). Its identity describes Apple's iPhone `t8030` platform, not the A52s, and its generated platform table does not include `a52sxq`: this is only a generic compile artifact, not an A52s boot loader. The A52s board package intentionally remains ignored and uncommitted.
+
+Also on 2026-12-14, local iOS 27.2 root and system images were built from the matching iPhone 11 IPSW. `root26-darwin.apfs` is 4,194,304 bytes (SHA-256 `f44db00637947a718865b99da15c0144098fe93f12ee8215f19742a7a7832e75`), `flashboot.apfs` is 4,194,304 bytes (SHA-256 `1265f860b8807d50c2317b676d782cf8b8cd093fa25f043cdc568b0e3c538c4b), and the pruned `system27-prune.apfs` is 2.4 GiB / 2,592,653,312 bytes (SHA-256 `feba309a3fb619a654ba74db7e562c7590028f128deae5947e52746aa5b875f5`). These outputs and all extracted Apple assets remain outside Git. Their successful construction is not a boot result; RAM fit and runtime compatibility on a 6 GB A52s remain unknown. No phone boot was attempted.
 
 ## Debug command
 
