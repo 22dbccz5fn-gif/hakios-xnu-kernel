@@ -16,7 +16,7 @@ Commits below were resolved from the public GitHub API on 2026-12-12. Tracker en
 | Adreno 6xx UniXNU comparison | [RigoLigoRLC/unixnu-adreno6xx](https://github.com/RigoLigoRLC/unixnu-adreno6xx), `unixnu-sm-t733` | `86e0f1bd9afb3471b82ceac11fc062426af674a2` | MIT; distinct UniXNU driver architecture, comparative reference only |
 | CPU architecture references | [Arm Cortex-A78](https://support.arm.com/compute-ip/cortex-a78), [Arm Cortex-A55](https://support.arm.com/compute-ip/cortex-a55) | Current product pages | AArch64 Armv8-A with Armv8.2-A extensions; do not infer SoC feature availability without checking MIDR/ID registers |
 | Native USB boot/debug CLI | [akshaynexus/iOSPlus10](https://github.com/akshaynexus/iOSPlus10), `main` | `146e889430bab755329dde7104cc0fa002f44bfb` | MIT; `op10tool` source and Negroni USB debug reference |
-| Hosted Android debug CLI/crates | [akshaynexus/OneiOS](https://github.com/akshaynexus/OneiOS), `main` | `645671bc711ed061e9f630382d37f36188a7d4e5` | MIT; `oneios-tool` and OneiOS crate reference |
+| Hosted runtime, phone CLI and crates | [akshaynexus/OneiOS](https://github.com/akshaynexus/OneiOS), `main` | [`c801314e0f97ca7f1fbd4cc4446667c5462ecf19`](https://github.com/akshaynexus/OneiOS/commit/c801314e0f97ca7f1fbd4cc4446667c5462ecf19) | MIT for project code; XNU and third-party components keep their own licenses. Built `oneios-tool` here; A52s read-only baseline is under the ignored sibling `../OneiOS/out/port-baseline/`. |
 
 ## Tracker and issue references
 

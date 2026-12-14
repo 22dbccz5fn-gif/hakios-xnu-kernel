@@ -41,19 +41,37 @@ The generated package lives only in the ignored `arch/arm64/boot/dts/a52sxq/` wo
 
 ### Boot-chain exclusion
 
-The phone has a `/dev/block/by-name/win` partition of about 41 GiB. The iOS boot flow must start this port's loader and XNU payload directly; it must never enumerate UEFI boot entries to select or chainload Windows, nor use Windows as a fallback. Keep that partition outside any Darwin image placement or write path. The current loader source has no EFI `LoadImage`/`StartImage` chainloader; its UFS service exposes storage to Darwin and its DSU writer is bounded to the named Android `system_gsi` extents. A52s-specific UEFI and framebuffer support are not configured, so no image is ready to boot. Only the partition label and size metadata have been queried; the partition contents remain untouched.
+The phone has a `/dev/block/by-name/win` partition of about 41 GiB. Any native iOS flow must start this port's loader and XNU payload directly; it must never enumerate UEFI boot entries to select or chainload Windows, nor use Windows as a fallback. Keep that partition outside any Darwin image placement or write path. The current loader source has no EFI `LoadImage`/`StartImage` chainloader; its UFS service exposes storage to Darwin and its DSU writer is bounded to the named Android `system_gsi` extents. A52s-specific UEFI and framebuffer support are not configured, so no native image is ready to boot. Only the partition label and size metadata have been queried; the partition contents remain untouched.
+
+### Hosted runtime baseline (2026-12-14)
+
+The current A52s UEFI record reports display and USB host support, but no internal UFS, USB device mode, Windows boot, or Linux boot. The older A52s EDK2 port reports only an EFI shell and display; its README says UFS, SD and USB do not work. Therefore the next iOS boot target is a hosted XNU process under the rooted Android system, using OneiOS runtime code; it does not enter UEFI or the Windows partition. Keep native UEFI as a later path after the A52s firmware can load an explicitly staged iOS payload without boot-order selection.
+
+Read-only ADB facts were collected with OneiOS `oneios-tool` built from `akshaynexus/OneiOS` `main` commit `c801314e0f97ca7f1fbd4cc4446667c5462ecf19` (MIT). Its `phone status` has no A52s host row, reports no OneOS app installed and no active session. OneiOS's structured hardware snapshot remains local and ignored at the sibling `../OneiOS/out/port-baseline/`; raw DTB, kernel config, properties and partition labels are not committed.
+
+| Area | Live result |
+|---|---|
+| Android | Android 17 / API 37; One UI reports version `90000` (9.0); kernel `5.4.302-bone-machine-qgki`; rooted (`uid=0`, KernelSU SELinux context) |
+| CPU | CPUs 0-3 report MIDR part `0xd05` (Cortex-A55), CPUs 4-7 `0xd41` (Cortex-A78). The feature string includes `atomics`, `lrcpc`, `fphp`, `asimdhp`; `paca`/`pacg` are absent. |
+| Memory | `MemTotal` 5,490,628 kB. Two idle samples reported 2,637,736 and 2,727,228 kB `MemAvailable`. The current 2,592,653,312-byte system APFS image is about 2.42 GiB, so hosted memory fit is unproven and tight. |
+| Display | DRM connector `card0-DSI-1` connected at 1080x2400, 120 Hz and 60 Hz (`cmdHS` modes); backlight node is present. |
+| GPU | `Adreno642Lv1`; `/dev/kgsl-3d0`, `/dev/dri/renderD128` and `/dev/dri/card0` exist. Presence alone does not prove a OneiOS GPU backend works; start with 2D. |
+| Input | Touch device `sec_touchscreen`, axes 0-4095, 10 slots. Side keys are exposed as `qpnp_pon` and `gpio-keys`; event numbers are not stable. |
+
+OneiOS is now the primary hosted-runtime reference and must gain an A52s-specific row in both its runtime and CLI host tables before the device can select tailored defaults. Start with a conservative 2D hosted profile and a memory-budget preflight; keep app install and guest start separate from native flashing. No OneiOS app was installed and no iOS session was started during this baseline collection.
 
 ## Work sequence
 
-1. **Boot-chain feasibility:** inspect `arminask/old-edk2-a52sxq`, the Mu-Silicium status, HackiOS UEFI loader assumptions, and Samsung Download/Odin flow. Resolve how to load a RAM image given missing UEFI internal storage and USB device mode. Record the exact model and region from the owner only if needed; never ask for serial/IMEI.
-2. **Board data:** obtain a source device-tree description through public source or a user-controlled, redacted extraction. Derive memory map, CPU/interrupt layout, clocks, PMIC, UFS, display and USB facts. Until values are evidenced, keep the board unconfigured and unbootable rather than guessing.
-3. **Screen and first XNU console:** reuse the UEFI framebuffer if confirmed; then bring up loader and kernel diagnostics before enabling other hardware. Keep software-rendered UI as the initial proof point.
-4. **Storage, touch and buttons:** begin with UEFI input/display findings, then map UFS and FTS556A wiring from the A52s device/kernel sources. Do not port GPL code wholesale; use Linux sources to understand register behavior and implement compatible project code.
-5. **GPU:** inspect the same-GPU HackiOS code and Adreno 642L tracker reports first, then Freedreno/MSM hardware references. Add fault logging/recovery. Test UI surfaces and unsupported Metal functions before making acceleration status claims; monitor for black UI, faults and memory pressure.
-6. **Wi-Fi and audio:** map WCN6750 firmware/interface and WCD9380/TAS256x routing, then follow the closest SM7325 port. Cellular modem support follows only after basic networking and audio paths are stable.
-7. **Tracker updates:** after a public fork exists, add repo/device lineage and mark only actual implementation work in progress. After a boot, update areas automatically as chosen in `~/.config/iosonand/agent-prefs.json`, each backed by a pushed log/doc. Release/progress posts are off. Images/video always require separate approval.
+1. **Hosted boot feasibility:** add an A52s row to the OneiOS runtime and CLI host tables, begin with 2D graphics and measured display/input defaults, then verify image memory demand against the live 6 GB Android host before staging a guest. Read the OneiOS source commit and host snapshot in `REFS.md` and `../OneiOS/`.
+2. **Native UEFI (later):** inspect `arminask/old-edk2-a52sxq`, Mu-Silicium and HackiOS loader assumptions. The current A52s UEFI lacks UFS and USB device mode; do not enter UEFI or let it choose a boot entry. Any future native path must launch the explicit iOS payload and exclude the Windows partition. Ask before any boot image flash, unlock or wipe.
+3. **Board data:** use the live host snapshot and public device-tree sources for memory map, CPU/interrupt layout, clocks, PMIC, UFS, display and USB facts. Keep unknown fields unconfigured rather than guessing.
+4. **Screen and console:** use OneiOS's hosted display bridge and the measured panel/touch interfaces. Bring up guest and kernel diagnostics before enabling other hardware. Keep 2D UI as the initial proof point.
+5. **Input, storage and buttons:** reuse OneiOS's host bridges where compatible. Native UFS remains out of scope until UEFI storage is supported. Do not port GPL code wholesale; use Linux sources as hardware references.
+6. **GPU:** inspect OneiOS's KGSL/virtio GPU path and same-GPU HackiOS reports. Keep A52s on 2D until a tested acceleration path is implemented; add fault recovery and check black UI and memory pressure before claiming Metal.
+7. **Wi-Fi and audio:** map WCN6750 firmware/interface and WCD9380/TAS256x routing, then follow the closest SM7325 port. Cellular modem support follows only after basic networking and audio paths are stable.
+8. **Tracker updates:** update only after evidence-producing boots or releases, with public logs/docs. Release/progress posts are off. Images/video always require separate approval.
 
-Risks: native boot may require Odin flashing and bootloader unlock; unlocking may erase user data and can affect Samsung security-dependent features. UEFI currently lacks internal storage and USB device mode, so image transport and durable boot logs are open risks. Native GPU acceleration is complex and can hang the device; use the loader's recoverable path and never enable speculative register programming on the first boot.
+Risks: hosted iOS competes with Android for the A52s's 6 GB RAM; the current image size is close to idle `MemAvailable`, so measure and reduce memory demand before starting a guest. Keep the first hosted display path on 2D and preserve the return-to-Android path. Native boot would require a Samsung-specific boot-image path and may require flashing; unlocking can erase user data and affect Knox-dependent features. UEFI currently lacks UFS and USB device mode, so native image transport and durable boot logs remain unresolved. Never flash or wipe without the owner's explicit approval.
 
 ## Host build record (2026-12-12)
 
